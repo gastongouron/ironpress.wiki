@@ -23,19 +23,19 @@ Embedded in each module via `#[cfg(test)]`. Key areas:
 
 Located in `tests/proptest_properties.rs`. Uses [proptest](https://crates.io/crates/proptest) for randomized invariant testing:
 
-- `html_to_pdf_never_panics` — arbitrary UTF-8 input
-- `markdown_to_pdf_never_panics` — arbitrary UTF-8 input
-- `html_output_starts_with_pdf_header` — valid PDF header
-- `pdf_always_has_pages` — at least one `/Type /Page`
-- `css_in_style_never_panics` — generated CSS rules
-- `nested_html_no_stack_overflow` — up to 50 levels deep
-- `table_dimensions_never_panic` — up to 10x8 tables
-- `font_size_values_never_panic` — 1pt to 200pt
-- `color_values_never_panic` — all RGB combinations
-- `inline_math_never_panics` — arbitrary LaTeX in `$...$`
-- `display_math_never_panics` — arbitrary LaTeX in `$$...$$`
-- `math_html_never_panics` — arbitrary `data-math` attribute
-- `complex_math_never_panics` — nested fractions/roots
+- `html_to_pdf_never_panics`: arbitrary UTF-8 input
+- `markdown_to_pdf_never_panics`: arbitrary UTF-8 input
+- `html_output_starts_with_pdf_header`: valid PDF header
+- `pdf_always_has_pages`: at least one `/Type /Page`
+- `css_in_style_never_panics`: generated CSS rules
+- `nested_html_no_stack_overflow`: up to 50 levels deep
+- `table_dimensions_never_panic`: up to 10x8 tables
+- `font_size_values_never_panic`: 1pt to 200pt
+- `color_values_never_panic`: all RGB combinations
+- `inline_math_never_panics`: arbitrary LaTeX in `$...$`
+- `display_math_never_panics`: arbitrary LaTeX in `$$...$$`
+- `math_html_never_panics`: arbitrary `data-math` attribute
+- `complex_math_never_panics`: nested fractions/roots
 
 ## Integration Tests (15)
 

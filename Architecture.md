@@ -16,8 +16,8 @@ Strips dangerous elements: `<script>`, `<iframe>`, event handlers (`onclick`, et
 
 Uses `html5ever` + `markup5ever_rcdom` to build a DOM tree. The internal DOM uses:
 
-- `DomNode::Element(ElementNode)` — tag, attributes, children
-- `DomNode::Text(String)` — text content
+- `DomNode::Element(ElementNode)`: tag, attributes, children
+- `DomNode::Text(String)`: text content
 
 `<html>` and `<body>` wrappers are unwrapped. `<head>` is skipped (but `<style>` blocks are extracted).
 
@@ -42,14 +42,14 @@ CSS cascade with full selector matching:
 Converts styled DOM nodes into positioned `LayoutElement`s:
 
 ```
-LayoutElement::TextBlock   — paragraphs, headings, inline content
-LayoutElement::TableRow    — table rows with cells
-LayoutElement::GridRow     — CSS grid rows
-LayoutElement::FlexRow     — flexbox rows
-LayoutElement::Image       — JPEG/PNG images
-LayoutElement::Svg         — inline SVG
-LayoutElement::MathBlock   — LaTeX math expressions
-LayoutElement::ProgressBar — <progress>/<meter>
+LayoutElement::TextBlock  : paragraphs, headings, inline content
+LayoutElement::TableRow   : table rows with cells
+LayoutElement::GridRow    : CSS grid rows
+LayoutElement::FlexRow    : flexbox rows
+LayoutElement::Image      : JPEG/PNG images
+LayoutElement::Svg        : inline SVG
+LayoutElement::MathBlock  : LaTeX math expressions
+LayoutElement::ProgressBar: <progress>/<meter>
 LayoutElement::HorizontalRule
 LayoutElement::PageBreak
 ```
