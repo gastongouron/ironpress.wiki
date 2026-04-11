@@ -1,4 +1,4 @@
-# ironpress Wiki
+# official ironpress Wiki
 
 Pure Rust HTML/CSS/Markdown to PDF converter. No browser, no system dependencies.
 
