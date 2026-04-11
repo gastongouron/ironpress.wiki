@@ -170,10 +170,48 @@ When a CSS `font-family` references a font not registered via `add_font()`, iron
 
 Font variant keys follow the pattern: `family` / `family__bold` / `family__italic` / `family__bold_italic`.
 
+## Unicode Fallback
+
+File: `src/system_fonts.rs`, `src/text.rs`, `src/render/pdf.rs`
+
+Standard PDF fonts (Helvetica, Times, Courier) use WinAnsiEncoding, which only covers ~256 characters. Characters outside this range (CJK, Arabic, Hebrew, emoji, math symbols, box drawing) would render as rectangles.
+
+ironpress automatically detects non-WinAnsi characters and renders them via an embedded Unicode-capable system font.
+
+### How it works
+
+1. At startup, `load_unicode_fallback_font()` searches for a CJK-capable font on the system
+2. During rendering, `shape_with_unicode_fallback()` detects text runs with non-WinAnsi characters
+3. Those runs are shaped with the fallback font via rustybuzz and rendered as CIDFontType2 with Identity-H encoding
+4. A ToUnicode CMap is generated for correct text extraction/copy-paste
+
+### Fallback font search order
+
+| Priority | Font | Platform |
+|----------|------|----------|
+| 1 | Noto Sans CJK SC | Linux |
+| 2 | Noto Sans CJK | Linux |
+| 3 | Noto Sans SC | Linux |
+| 4 | Arial Unicode MS | macOS/Windows |
+| 5 | Hiragino Sans | macOS |
+| 6 | Hiragino Kaku Gothic Pro | macOS |
+| 7 | PingFang SC | macOS |
+| 8 | Heiti SC | macOS |
+| 9 | STHeiti | macOS |
+| 10 | Noto Sans | Cross-platform |
+| 11 | DejaVu Sans | Linux |
+| 12 | Liberation Sans | Linux |
+| 13 | FreeSans | Linux |
+
+### TrueType Collections (.ttc)
+
+The TTF parser supports TrueType Collection files via `parse_ttf_with_index()`. This is needed for macOS CJK fonts (Hiragino, Heiti) which are distributed as .ttc files containing multiple font faces.
+
 ## Font Resolution Order
 
 1. Check `font-family` CSS property (may be a `FontStack` with multiple families)
 2. For each family in the stack:
    - If custom font name matches a registered or system-discovered TTF font, use it
    - If standard family name (`sans-serif`, `serif`, `monospace`), use corresponding PDF standard font
-3. Fallback to Helvetica
+3. If text contains non-WinAnsi characters and a Unicode fallback font is available, use it
+4. Fallback to Helvetica
