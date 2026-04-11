@@ -102,11 +102,16 @@ Exception: Symbol font has no explicit encoding (uses built-in Symbol encoding).
 
 ### Custom Font Embedding
 
-Custom TTF fonts are embedded as composite Type0 fonts with:
-- CIDFont descendant with glyph metrics
+File: `src/render/pdf_fonts.rs`
+
+Custom TTF fonts are embedded as composite Type0/CIDFontType2 fonts with:
+- Identity-H encoding (full Unicode coverage)
+- CIDFont descendant with per-glyph advance widths
 - FontDescriptor with bounding box, ascent, descent, flags
-- FontFile2 stream containing raw TTF data
-- ToUnicode CMap for text extraction
+- FontFile2 stream containing **subsetted** TTF data (only used glyphs)
+- ToUnicode CMap derived from HarfBuzz-shaped glyph clusters for text extraction
+
+The subset tag (e.g. `ABCDEF+FontName`) is generated from an FNV-like hash of the font name and glyph count.
 
 ## Images
 
@@ -160,6 +165,21 @@ Headings (`<h1>` through `<h6>`) generate a hierarchical outline:
 
 The outline tree is built from `BookmarkEntry` structs collected during rendering, with level-based parent/child relationships.
 
+## Background Images
+
+File: `src/render/background.rs`
+
+CSS `background-image` supports SVG data URIs and raster images (JPEG, PNG). When combined with `filter: blur()`, a blur pipeline processes the image:
+
+1. Decode and resize image to canvas dimensions at 300 PPI
+2. Premultiply alpha channels (prevents halo artifacts)
+3. Apply Gaussian blur with configurable sigma
+4. Pad canvas by 2.5x sigma to avoid edge clipping
+5. Unpremultiply alpha and encode as PNG
+6. Register as PDF image XObject
+
+Background placement respects `background-size`, `background-position`, `background-repeat`, and `background-origin`.
+
 ## Gradients
 
 ### Linear Gradients
@@ -180,7 +200,18 @@ PDF Type 3 (radial) shading with center, radius, and color stops.
 
 ### Color Stop Functions
 
-Multi-stop gradients use stitching functions (`/FunctionType 3`) that chain together interpolation functions (`/FunctionType 2`) between consecutive stops.
+File: `src/render/shading.rs`
+
+Multi-stop gradients use stitching functions (`/FunctionType 3`) that chain together interpolation functions (`/FunctionType 2`) between consecutive stops. Shading entries are managed by shared helpers (`push_axial_shading`, `push_radial_shading`) that allocate unique names (`SH0`, `SH1`, ...) per page.
+
+### SVG Geometry
+
+File: `src/render/svg_geometry.rs`
+
+SVG placement (viewport sizing, `viewBox` mapping, `preserveAspectRatio`) is handled by shared geometry types:
+- `SvgViewportBox`: rectangle with clip path generation and union/translate operations
+- `SvgPlacement`: computed scale, translation, and draw box for an SVG within a viewport
+- `compute_svg_placement` / `compute_raster_placement`: entry points for SVG and raster image placement
 
 ## Opacity
 

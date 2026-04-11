@@ -55,6 +55,7 @@ Both support `content: "text"` and `content: counter()`.
 | `line-height` | number, length |
 | `white-space` | `normal`, `nowrap`, `pre`, `pre-wrap` |
 | `vertical-align` | `baseline`, `top`, `middle`, `bottom`, `sub`, `super` |
+| `overflow-wrap` | `normal`, `break-word`, `anywhere` |
 
 ### Box Model
 
@@ -83,7 +84,8 @@ Both support `content: "text"` and `content: counter()`.
 |----------|--------|
 | `background-color` | color value |
 | `background` | shorthand |
-| `background-image` | `linear-gradient()`, `radial-gradient()` |
+| `background-image` | `linear-gradient()`, `radial-gradient()`, SVG data URIs, raster image URLs |
+| `background-origin` | `padding-box`, `border-box`, `content-box` |
 | `background-position` | keywords, length |
 | `background-size` | keywords, length |
 | `background-repeat` | keywords |
@@ -134,6 +136,7 @@ Gradient syntax: `linear-gradient(direction, color1, color2, ...)` with color st
 |----------|--------|
 | `border-collapse` | `collapse`, `separate` |
 | `border-spacing` | length |
+| `table-layout` | `auto`, `fixed` |
 
 ### Lists
 
@@ -161,6 +164,7 @@ Gradient syntax: `linear-gradient(direction, color1, color2, ...)` with color st
 | Property | Values |
 |----------|--------|
 | `box-shadow` | `offset-x offset-y color` |
+| `filter` | `blur(radius)` |
 
 ## Colors
 

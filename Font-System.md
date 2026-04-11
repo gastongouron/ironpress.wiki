@@ -123,22 +123,57 @@ Minimal TrueType parser extracting only what's needed for PDF embedding:
 
 ### PDF Embedding
 
-Custom fonts are embedded as composite Type0 fonts:
+Custom fonts are embedded as composite Type0 fonts with glyph subsetting:
 
 ```
 /Type /Font
 /Subtype /Type0
-/BaseFont /FontName
+/BaseFont /ABCDEF+FontName    (subset tag + sanitized name)
+/Encoding /Identity-H
 /DescendantFonts [CIDFont]
 /ToUnicode (CMap stream)
 /FontDescriptor (metrics + /FontFile2)
 ```
 
-The raw TTF data is embedded in `/FontFile2` as a stream. A `/ToUnicode` CMap enables text extraction from the PDF.
+Only used glyphs are included in the embedded font data (`/FontFile2`), reducing PDF size. The subsetting is performed by the `subsetter` crate, and a `/ToUnicode` CMap derived from shaped glyph clusters enables text extraction and copy-paste from the PDF.
+
+File: `src/render/pdf_fonts.rs`
+
+## Text Shaping
+
+File: `src/text.rs`
+
+Text is shaped using HarfBuzz via [rustybuzz](https://crates.io/crates/rustybuzz). This provides:
+
+- Correct glyph selection (ligatures, contextual alternates)
+- Accurate advance widths and kerning
+- Proper cluster-to-Unicode mapping for ToUnicode CMap generation
+
+```
+Input text → rustybuzz::shape() → Vec<ShapedGlyph> { glyph_id, x_advance, unicode }
+```
+
+For standard PDF fonts (Helvetica, Times, Courier), AFM-based width lookup is used instead.
+
+## System Font Discovery
+
+File: `src/system_fonts.rs`
+
+When a CSS `font-family` references a font not registered via `add_font()`, ironpress attempts to load it from the system:
+
+1. Parse all `font-family` declarations from stylesheets and inline styles
+2. For each requested family, try loading all 4 variants (regular, bold, italic, bold-italic)
+3. Resolution order per variant:
+   - **fontconfig** (`fc-match`): queries the system font database (Linux/macOS), with a 5-second timeout
+   - **fontdb**: scans system font directories as fallback
+4. Generic families (`ui-sans-serif`, `system-ui`, `-apple-system`) resolve through a fallback chain: DejaVu Sans → Arial → Noto Sans → Liberation Sans → FreeSans → system sans-serif
+
+Font variant keys follow the pattern: `family` / `family__bold` / `family__italic` / `family__bold_italic`.
 
 ## Font Resolution Order
 
-1. Check `font-family` CSS property
-2. If custom font name matches a registered TTF font, use its metrics and embed it
-3. If standard family name (`sans-serif`, `serif`, `monospace`), use corresponding PDF standard font
-4. Fallback to Helvetica
+1. Check `font-family` CSS property (may be a `FontStack` with multiple families)
+2. For each family in the stack:
+   - If custom font name matches a registered or system-discovered TTF font, use it
+   - If standard family name (`sans-serif`, `serif`, `monospace`), use corresponding PDF standard font
+3. Fallback to Helvetica
