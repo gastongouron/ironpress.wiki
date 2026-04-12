@@ -4,8 +4,16 @@
 
 ironpress converts HTML/CSS/Markdown to PDF in 6 stages:
 
-```
-Input (HTML/MD) → Sanitize → Parse → Style → Layout → Render → PDF bytes
+```mermaid
+graph LR
+    A[HTML / Markdown] --> B[Sanitize]
+    B --> C[Parse<br/>html5ever]
+    C --> D[Style<br/>Cascade]
+    D --> E[Layout<br/>Engine]
+    E --> F[PDF 1.4]
+
+    style A fill:#3498db,color:#fff,stroke:none
+    style F fill:#27ae60,color:#fff,stroke:none
 ```
 
 ### Stage 1: Sanitization (`src/security/sanitizer.rs`)
@@ -128,3 +136,78 @@ markdown_to_pdf("# Title\n\n$x^2$")
   │    └─ paginate()             → Vec<Page>
   └─ render_pdf_to_writer_full() → PDF bytes
 ```
+
+## Security
+
+File: `src/security/sanitizer.rs`
+
+HTML is sanitized by default before conversion. Sanitization can be disabled with `.sanitize(false)` if you trust the input.
+
+### Element sanitization
+
+| Action | Targets |
+|--------|---------|
+| Stripped | `<script>`, `<iframe>`, `<object>`, `<embed>`, `<form>` |
+| Preserved | `<style>` (but dangerous CSS removed) |
+| Cleaned | Event handlers (`onclick`, `onload`, etc.) removed from all elements |
+| Neutralized | `javascript:` URLs |
+
+### SVG sanitization
+
+Inline `<svg>` blocks are additionally sanitized: `<script>`, `<foreignObject>`, `<use>`, `<image>`, `<style>`, and event handlers are stripped.
+
+### Resource limits
+
+| Resource | Limit |
+|----------|-------|
+| Input HTML size | 10 MB |
+| DOM nesting depth | 100 levels |
+| Remote resource size | 10 MB per resource |
+| PNG IDAT decompression | 50 MB |
+| CSS `@import` cumulative payload | 10 MB |
+
+### CSS sanitization
+
+- External `url()` and `expression()` removed from `<style>` blocks
+- `@import` and `@font-face` load local files only by default (paths sandboxed to `base_dir`)
+- Remote URLs require the `remote` feature flag
+
+### Font safety
+
+TTF parser validates font metrics and uses checked arithmetic to prevent overflows.
+
+## Async API
+
+Enable the `async` feature for async file I/O:
+
+```toml
+ironpress = { version = "1.3", features = ["async"] }
+```
+
+```rust
+ironpress::convert_file_async("input.html", "output.pdf").await.unwrap();
+ironpress::convert_markdown_file_async("input.md", "output.pdf").await.unwrap();
+```
+
+The HTML parsing, layout, and rendering remain synchronous (CPU-bound). Async is used for file reads and writes via tokio.
+
+## Remote Resources
+
+Enable the `remote` feature to load images and fonts from HTTP/HTTPS URLs:
+
+```toml
+ironpress = { version = "1.3", features = ["remote"] }
+```
+
+```html
+<img src="https://example.com/logo.png" width="200" height="100">
+
+<style>
+  @font-face {
+    font-family: "RemoteFont";
+    src: url("https://example.com/font.ttf");
+  }
+</style>
+```
+
+Remote resources are capped at 10 MB each. Without the `remote` feature, remote URLs are silently ignored (no network requests are made). The `remote` feature is not available in WASM builds.

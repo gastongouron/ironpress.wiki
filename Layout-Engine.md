@@ -4,6 +4,25 @@ The layout engine converts styled DOM nodes into positioned elements ready for P
 
 File: `src/layout/engine.rs`
 
+## Supported HTML Elements
+
+| Category | Elements |
+|----------|----------|
+| Headings | `<h1>` through `<h6>` with default sizes and bold |
+| Block containers | `<p>`, `<div>`, `<blockquote>`, `<pre>`, `<figure>`, `<figcaption>`, `<address>` |
+| Semantic sections | `<section>`, `<article>`, `<nav>`, `<header>`, `<footer>`, `<main>`, `<aside>`, `<details>`, `<summary>` |
+| Inline formatting | `<strong>`, `<b>`, `<em>`, `<i>`, `<u>`, `<small>`, `<sub>`, `<sup>`, `<code>`, `<abbr>`, `<span>` |
+| Text decoration | `<del>`, `<s>` (strikethrough), `<ins>` (underline), `<mark>` (highlight) |
+| Form controls | `<input>`, `<select>`, `<textarea>` with static visual rendering (borders, value/placeholder text) |
+| Media | `<video>`, `<audio>` rendered as placeholder rectangles with play icon |
+| Gauges | `<progress>`, `<meter>` with filled bar (meter supports `low`/`high` color thresholds) |
+| Links | `<a>` with clickable PDF link annotations |
+| Images | `<img>` with JPEG and PNG support (data URIs, local files, remote URLs) |
+| SVG | Inline `<svg>` with shapes, paths, transforms, gradients, clip paths, viewBox |
+| Line breaks | `<br>`, `<hr>` |
+| Lists | `<ul>`, `<ol>` with nested support, `<li>`, `<dl>`, `<dt>`, `<dd>` |
+| Tables | `<table>`, `<thead>`, `<tbody>`, `<tfoot>`, `<tr>`, `<td>`, `<th>`, `<caption>` with colspan, rowspan |
+
 ## Pipeline
 
 ```
@@ -107,6 +126,24 @@ Items are placed left-to-right, top-to-bottom into the resolved grid. Each row b
 
 Function: `flatten_table()`
 
+```html
+<table>
+  <thead>
+    <tr><th>Name</th><th>Role</th><th>Status</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td rowspan="2">Alice</td>
+      <td>Engineer</td>
+      <td>Active</td>
+    </tr>
+    <tr>
+      <td colspan="2">On project X</td>
+    </tr>
+  </tbody>
+</table>
+```
+
 ### Column Width Algorithm
 
 1. Calculate minimum content width for each column
@@ -154,9 +191,39 @@ The paginator respects CSS page-break properties:
 - Remote URLs (with `remote` feature, capped at 10 MB)
 - Auto-sizing to available width while preserving aspect ratio
 
+```html
+<!-- Data URI -->
+<img src="data:image/jpeg;base64,/9j/4AAQ..." width="200" height="150">
+
+<!-- Local file (relative to base_path) -->
+<img src="photo.jpg" width="300" height="200">
+
+<!-- Remote URL (requires "remote" feature) -->
+<img src="https://example.com/photo.jpg" width="300" height="200">
+```
+
+JPEG images are embedded with DCTDecode (native PDF). PNG images are decoded and re-compressed with FlateDecode. See [PDF Rendering](PDF-Rendering#images) for embedding details.
+
 ### SVG
 
-Inline `<svg>` elements are parsed into an `SvgTree` AST and rendered directly to PDF drawing operators. Supports rect, circle, ellipse, line, polyline, polygon, path, text, and group elements with transforms and viewBox.
+Inline `<svg>` elements are parsed into an `SvgTree` AST and rendered directly to PDF drawing operators (not rasterized).
+
+```html
+<svg width="200" height="200" viewBox="0 0 100 100">
+  <rect x="10" y="10" width="80" height="80" fill="#e74c3c" stroke="#333" stroke-width="2"/>
+  <circle cx="50" cy="50" r="30" fill="#3498db"/>
+  <path d="M 20 80 L 50 20 L 80 80 Z" fill="#2ecc71"/>
+  <g transform="translate(50, 50) rotate(45)">
+    <rect x="-10" y="-10" width="20" height="20" fill="#f39c12"/>
+  </g>
+</svg>
+```
+
+Supported elements: `<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<polyline>`, `<polygon>`, `<path>` (full command set: M, L, H, V, C, S, Q, T, A, Z with relative variants), `<g>` groups with `transform` (translate, scale, rotate, matrix), `<text>` with style inheritance, `<image>` with embedded raster data, `<use>` references (depth-limited), `<defs>` with `<linearGradient>` and `<clipPath>`, and `viewBox` scaling with `preserveAspectRatio`.
+
+SVG can also be used as CSS background via `background-image: url("data:image/svg+xml;...")`.
+
+SVG content is automatically sanitized: `<script>`, `<foreignObject>`, and event handlers are stripped.
 
 ### Math
 
