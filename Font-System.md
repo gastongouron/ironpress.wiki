@@ -75,7 +75,21 @@ Example widths (Helvetica, 1/1000 em):
 | W | 944 | 944 |
 | i | 222 | 278 |
 
-Characters outside ASCII 32-126 use a default width of 556.
+Characters outside ASCII 32-126 use script-aware width estimates:
+
+| Script / Range | AFM Width | Notes |
+|----------------|-----------|-------|
+| CJK ideographs (U+3000–U+9FFF, U+AC00–U+D7AF, etc.) | 1000 | Full-width |
+| Emoji (U+1F600–U+1FAFF, etc.) | 1000 | Full-width |
+| Fullwidth forms (U+FF01–U+FF60) | 1000 | Full-width |
+| Hebrew, Arabic (U+0590–U+08FF) | 556 (600 bold) | Proportional |
+| Greek (U+0370–U+03FF) | 556 (600 bold) | Proportional |
+| Box drawing (U+2500–U+257F) | 600 | Monospaced |
+| Em-dash (U+2014) | 1000 | Full-width |
+| En-dash (U+2013) | 500 | Half-width |
+| Ellipsis (U+2026) | 1000 | Full-width |
+| Smart quotes | 222–333 | Narrow |
+| All other non-ASCII | 556 | Default |
 
 ### Typographic Metrics
 

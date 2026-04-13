@@ -34,9 +34,10 @@ DomNode[] + ComputedStyle → flatten_nodes() → LayoutElement[] → paginate()
 Walks the DOM tree, resolving CSS styles and producing flat `LayoutElement` variants:
 
 - `TextBlock`: paragraphs, headings, inline content
+- `Container`: block-level nesting with background, border, padding, clip, and child elements
 - `TableRow`: table rows with cells
-- `GridRow`: CSS grid rows
-- `FlexRow`: flexbox rows
+- `GridRow`: CSS grid rows with container border support
+- `FlexRow`: flexbox rows with per-cell border support
 - `Image`: JPEG/PNG
 - `Svg`: inline SVG
 - `MathBlock`: LaTeX math expressions

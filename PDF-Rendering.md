@@ -213,6 +213,25 @@ SVG placement (viewport sizing, `viewBox` mapping, `preserveAspectRatio`) is han
 - `SvgPlacement`: computed scale, translation, and draw box for an SVG within a viewport
 - `compute_svg_placement` / `compute_raster_placement`: entry points for SVG and raster image placement
 
+### SVG Text
+
+SVG `<text>` elements are rendered using PDF text operators (BT/ET/Tf/Tm/Tj). Supported attributes:
+
+| Attribute | Description |
+|-----------|-------------|
+| `x`, `y` | Text position |
+| `font-size` | Size in SVG units |
+| `font-family` | Maps to PDF standard fonts |
+| `font-weight` | `bold` or numeric 700+ |
+| `fill` | Text color |
+| `text-anchor` | `start` (default), `middle`, `end` — adjusts x position |
+
+For `text-anchor="middle"`, the text is shifted left by half its measured width. For `end`, shifted by the full width.
+
+### SVG Gradients
+
+Both linear (`<linearGradient>`) and radial (`<radialGradient>`) gradients are supported in SVG elements. Radial gradients use PDF Type 3 shading with `cx`, `cy`, `r`, `fx`, `fy` attributes and support both `objectBoundingBox` and `userSpaceOnUse` coordinate systems.
+
 ## Opacity
 
 Elements with `opacity < 1.0` use PDF ExtGState resources:

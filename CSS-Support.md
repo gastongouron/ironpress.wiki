@@ -157,7 +157,17 @@ Gradient syntax: `linear-gradient(direction, color1, color2, ...)` with color st
 
 | Property | Values |
 |----------|--------|
-| `transform` | `rotate(deg)`, `scale(x, y)`, `translate(x, y)` |
+| `transform` | `rotate(deg)`, `scale(x, y)`, `scaleX(x)`, `scaleY(y)`, `translate(x, y)`, `translateX(x)`, `translateY(y)`, `skew(x, y)`, `skewX(x)`, `skewY(y)` |
+
+Multiple transforms can be chained: `transform: rotate(10deg) scale(1.1) translateX(10px)`. Chained transforms are composed into a single affine matrix.
+
+### Text Direction
+
+| Property | Values |
+|----------|--------|
+| `dir` attribute | `ltr`, `rtl` |
+
+The HTML `dir="rtl"` attribute sets right-to-left text direction and auto-applies `text-align: right`.
 
 ### Effects
 
@@ -172,7 +182,9 @@ Gradient syntax: `linear-gradient(direction, color1, color2, ...)` with color st
 |--------|---------|
 | Named | `red`, `navy`, `transparent` |
 | Hex 3-digit | `#F00` |
+| Hex 4-digit (RGBA) | `#F00A` |
 | Hex 6-digit | `#FF0000` |
+| Hex 8-digit (RRGGBBAA) | `#FF00000D` |
 | `rgb()` | `rgb(255, 0, 0)` |
 
 ## Units
