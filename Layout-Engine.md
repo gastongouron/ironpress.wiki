@@ -2,7 +2,40 @@
 
 The layout engine converts styled DOM nodes into positioned elements ready for PDF rendering.
 
-File: `src/layout/engine.rs`
+## Module Structure
+
+As of v1.4.1, the layout engine is split into 12 modules under `src/layout/`:
+
+| Module | Responsibility |
+|--------|---------------|
+| `engine.rs` | Dispatch core: `flatten_element()`, `route_element()`, types, entry points |
+| `context.rs` | `LayoutContext`, `LayoutEnv`, `Viewport`, `ParentBox`, `ContainingBlock` |
+| `block.rs` | `layout_block_element()` -- `display:block` / `inline-block` |
+| `flex.rs` | `layout_flex_container()` -- `display:flex` |
+| `grid.rs` | `layout_grid_container()` -- `display:grid` |
+| `inline.rs` | `layout_inline_block_group()` |
+| `table.rs` | `flatten_table()`, `TableCell` |
+| `text.rs` | `collect_text_runs()`, `wrap_text_runs()`, text measurement |
+| `images.rs` | Image/SVG loading, blur, base64 |
+| `helpers.rs` | Pseudo-elements, `BackgroundFields`, list markers, positioning |
+| `paginate.rs` | Pagination, page breaks |
+| `math.rs` | LaTeX math layout |
+
+### LayoutContext
+
+`LayoutContext` flows through the layout tree, replacing scattered width/height/containing-block parameters. Contains the current available width, position, viewport dimensions, and parent box information.
+
+### LayoutEnv
+
+`LayoutEnv` bundles read-only environment data: CSS rules, font state, and counter state. Passed alongside `LayoutContext` to all layout functions.
+
+### route_element
+
+`route_element()` is the display-mode dispatcher. It inspects `display` on the computed style and routes to the appropriate layout function (`layout_block_element`, `layout_flex_container`, `layout_grid_container`, etc.).
+
+### Text Metrics
+
+Standard font metrics use proper Times-Roman AFM data (previously used Helvetica approximation for Times).
 
 ## Supported HTML Elements
 

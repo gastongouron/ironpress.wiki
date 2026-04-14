@@ -2,7 +2,7 @@
 
 ironpress uses a 3-layer testing approach: unit tests, property-based tests, and fuzzing.
 
-## Unit Tests (1717+)
+## Unit Tests (2102+)
 
 Embedded in each module via `#[cfg(test)]`. Key areas:
 
@@ -12,12 +12,24 @@ Embedded in each module via `#[cfg(test)]`. Key areas:
 | `parser/css.rs` | CSS parsing, selectors, @rules | Cascade, specificity, media queries, calc(), var() |
 | `parser/markdown.rs` | Markdown → HTML | Headings, lists, code, links, images, math |
 | `parser/math.rs` | LaTeX → MathNode AST | Fractions, scripts, roots, Greek, matrices, edge cases |
-| `layout/engine.rs` | DOM → LayoutElement | Text wrapping, tables, flex, grid, floats, pagination |
+| `layout/*.rs` | DOM → LayoutElement | Text wrapping, tables, flex, grid, floats, pagination, inline padding, float right, margin, parity tests |
 | `layout/math.rs` | MathNode → MathGlyph | Style levels, spacing, fraction layout, radicals |
 | `render/pdf.rs` | LayoutElement → PDF | Font encoding, text rendering, gradients, bookmarks |
 | `style/computed.rs` | CSS property resolution | Inheritance, defaults, box model |
 | `fonts.rs` | AFM character widths | Helvetica, Times, Courier metrics |
 | `security/sanitizer.rs` | HTML sanitization | Script removal, event handlers, URL filtering |
+
+### Parity-Focused Tests (v1.4.1)
+
+Tests added to verify browser-parity behavior:
+- Inline element padding (single BT block, boundary-only padding)
+- `float: right` positioning on Container and TextBlock elements
+- `margin-left`/`margin-right` on block elements
+- Percentage `width` resolution against layout parent
+- List indentation via `padding-left`
+- Descendant CSS selectors in text runs (`pre code`, `div span`)
+- `box-shadow` with blur rendering
+- `vw`/`vh` resolution against actual page size
 
 ## Property-Based Tests (31)
 

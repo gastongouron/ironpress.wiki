@@ -99,7 +99,7 @@ Gradient syntax: `linear-gradient(direction, color1, color2, ...)` with color st
 | `display` | `block`, `inline`, `flex`, `grid`, `none` |
 | `position` | `static`, `relative`, `absolute` |
 | `top`, `left` | length |
-| `float` | `left`, `right`, `none` |
+| `float` | `left`, `right`, `none` (right works correctly on Container + TextBlock) |
 | `clear` | `left`, `right`, `both`, `none` |
 | `overflow` | `visible`, `hidden` |
 | `visibility` | `visible`, `hidden` |
@@ -173,7 +173,8 @@ The HTML `dir="rtl"` attribute sets right-to-left text direction and auto-applie
 
 | Property | Values |
 |----------|--------|
-| `box-shadow` | `offset-x offset-y color` |
+| `box-shadow` | `offset-x offset-y color`, `offset-x offset-y blur-radius color` (blur via multi-layer approximation) |
+| `clip-path` | On SVG shapes: `rect()`, `circle()`, `path()`, etc. |
 | `filter` | `blur(radius)` |
 
 ## Colors
@@ -196,7 +197,7 @@ The HTML `dir="rtl"` attribute sets right-to-left text direction and auto-applie
 | `em` | Relative to parent font-size |
 | `rem` | Relative to root font-size |
 | `%` | Percentage of parent |
-| `vh`, `vw` | Viewport height/width |
+| `vh`, `vw` | Viewport height/width (resolves against actual page size) |
 | `mm`, `cm`, `in` | Physical units |
 
 ## Functions
@@ -252,3 +253,12 @@ Imports external stylesheets (local files only, path traversal blocked):
 ```css
 @import "styles.css";
 ```
+
+## Layout Behavior Notes (v1.4.1)
+
+- **Descendant selectors in text runs**: selectors like `pre code` and `div span` correctly apply styles within inline text collection.
+- **`margin-left`/`margin-right`**: properly applied on block elements.
+- **Percentage `width`**: resolves against the layout parent's width (not the style-time parent).
+- **List indentation**: uses `padding-left` matching Chrome UA defaults.
+- **Inline element padding**: renders correctly using a single BT block with boundary-only padding (no duplicate padding on each text segment).
+- **`vw`/`vh` units**: resolve against actual `@page` size (previously hardcoded to A4).

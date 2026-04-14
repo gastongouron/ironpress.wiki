@@ -45,6 +45,8 @@ Each page has a content stream with PDF operators:
 
 ### Text Rendering
 
+As of v1.4.1, each line of text is rendered within a single BT/ET block, eliminating positioning errors from multiple BT/ET pairs per line.
+
 ```
 BT                          % Begin text
 /Helvetica 12 Tf            % Select font and size
@@ -231,6 +233,15 @@ For `text-anchor="middle"`, the text is shifted left by half its measured width.
 ### SVG Gradients
 
 Both linear (`<linearGradient>`) and radial (`<radialGradient>`) gradients are supported in SVG elements. Radial gradients use PDF Type 3 shading with `cx`, `cy`, `r`, `fx`, `fy` attributes and support both `objectBoundingBox` and `userSpaceOnUse` coordinate systems.
+
+## Box Shadow
+
+`box-shadow` with blur is rendered via multi-layer semi-transparent concentric rectangles. Each layer is slightly larger and more transparent than the previous, approximating a Gaussian blur effect. Offset and color are applied per the CSS declaration.
+
+## Container Rendering (v1.4.1)
+
+- **Borders in flex containers**: nested elements within flex containers correctly render their borders.
+- **Float:right positioning**: Container elements with `float: right` are positioned at the right edge of the available width.
 
 ## Opacity
 

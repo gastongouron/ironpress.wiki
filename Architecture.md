@@ -45,7 +45,28 @@ CSS cascade with full selector matching:
 - Evaluates `calc()` expressions
 - Applies inheritance and defaults via `ComputedStyle`
 
-### Stage 5: Layout (`src/layout/engine.rs`)
+### Stage 5: Layout (`src/layout/`)
+
+The layout engine is split into 12 focused modules (previously a single 16,500-line `engine.rs`):
+
+```
+src/layout/
+├── mod.rs        — re-exports
+├── context.rs    — LayoutContext, LayoutEnv, Viewport, ParentBox, ContainingBlock
+├── block.rs      — layout_block_element (display:block/inline-block)
+├── flex.rs       — layout_flex_container (display:flex)
+├── grid.rs       — layout_grid_container (display:grid)
+├── inline.rs     — layout_inline_block_group
+├── table.rs      — flatten_table, TableCell
+├── text.rs       — collect_text_runs, wrap_text_runs, text measurement
+├── images.rs     — image/SVG loading, blur, base64
+├── helpers.rs    — pseudo-elements, BackgroundFields, list markers, positioning
+├── paginate.rs   — pagination, page breaks
+├── math.rs       — LaTeX math layout
+└── engine.rs     — dispatch core (flatten_element, route_element) + types + entry points
+```
+
+`LayoutContext` flows through the layout tree, replacing scattered width/height/containing-block parameters. `LayoutEnv` bundles rules, fonts, and counter_state.
 
 Converts styled DOM nodes into positioned `LayoutElement`s:
 
@@ -103,8 +124,19 @@ src/
 │   ├── computed.rs     # CSS property resolution, ComputedStyle
 │   └── resolve.rs      # Length/unit resolution (calc, rem, vw/vh)
 ├── layout/
-│   ├── engine.rs       # DOM → LayoutElement → Page pipeline
-│   └── math.rs         # MathNode → MathGlyph layout engine
+│   ├── mod.rs          # Re-exports
+│   ├── context.rs      # LayoutContext, LayoutEnv, Viewport, ParentBox, ContainingBlock
+│   ├── engine.rs       # Dispatch core (flatten_element, route_element) + types + entry points
+│   ├── block.rs        # layout_block_element (display:block/inline-block)
+│   ├── flex.rs         # layout_flex_container (display:flex)
+│   ├── grid.rs         # layout_grid_container (display:grid)
+│   ├── inline.rs       # layout_inline_block_group
+│   ├── table.rs        # flatten_table, TableCell
+│   ├── text.rs         # collect_text_runs, wrap_text_runs, text measurement
+│   ├── images.rs       # Image/SVG loading, blur, base64
+│   ├── helpers.rs      # Pseudo-elements, BackgroundFields, list markers, positioning
+│   ├── paginate.rs     # Pagination, page breaks
+│   └── math.rs         # LaTeX math layout (MathNode → MathGlyph)
 ├── render/
 │   ├── pdf.rs          # LayoutElement → PDF content streams
 │   ├── svg_to_pdf.rs   # SVG tree → PDF drawing operators
@@ -181,7 +213,7 @@ TTF parser validates font metrics and uses checked arithmetic to prevent overflo
 Enable the `async` feature for async file I/O:
 
 ```toml
-ironpress = { version = "1.3", features = ["async"] }
+ironpress = { version = "1.4", features = ["async"] }
 ```
 
 ```rust
@@ -196,7 +228,7 @@ The HTML parsing, layout, and rendering remain synchronous (CPU-bound). Async is
 Enable the `remote` feature to load images and fonts from HTTP/HTTPS URLs:
 
 ```toml
-ironpress = { version = "1.3", features = ["remote"] }
+ironpress = { version = "1.4", features = ["remote"] }
 ```
 
 ```html
