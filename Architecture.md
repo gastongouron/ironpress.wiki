@@ -37,17 +37,18 @@ For Markdown input, `pulldown-cmark` converts to HTML first. Extensions enabled:
 
 Math events are converted to `<span class="math-inline" data-math="...">` / `<div class="math-display" data-math="...">`.
 
-### Stage 4: Style Resolution (`src/style/computed.rs`, `src/parser/css.rs`)
+### Stage 4: Style Resolution (`src/style/computed.rs`, `src/parser/css/`)
 
-CSS cascade with full selector matching:
+CSS cascade with full selector matching (tokenisation delegated to `lightningcss`):
 - Parses `@page`, `@font-face`, `@media`, `@import` rules
 - Resolves custom properties (`var()`)
 - Evaluates `calc()` expressions
+- Supports modern hex colors including 4-digit (`#rgba`) and 8-digit (`#rrggbbaa`) forms emitted by lightningcss
 - Applies inheritance and defaults via `ComputedStyle`
 
 ### Stage 5: Layout (`src/layout/`)
 
-The layout engine is split into 12 focused modules (previously a single 16,500-line `engine.rs`):
+The layout engine is split into 12 focused modules (previously a single 16,500-line `engine.rs`, now ~10,300 lines for the dispatch core):
 
 ```
 src/layout/
@@ -83,7 +84,7 @@ LayoutElement::HorizontalRule
 LayoutElement::PageBreak
 ```
 
-Pagination splits elements into `Page` structs based on available content height. Margins collapse per CSS spec.
+Pagination splits elements into `Page` structs based on available content height. Margins collapse per CSS spec, including margin-collapse-through-root (body/html margin-top merges with the first in-flow child's margin-top). Following Chrome's print model, body `margin-top` applies only on the first page and `margin-bottom` only on the last page; left/right margins apply on every page.
 
 ### Stage 6: PDF Rendering (`src/render/`)
 
@@ -107,12 +108,13 @@ src/
 ├── types.rs            # PageSize, Margin, Color
 ├── error.rs            # IronpressError
 ├── fonts.rs            # Adobe Font Metrics (AFM) for standard fonts
-├── system_fonts.rs     # System font discovery (fontdb + fc-match)
+├── system_fonts.rs     # System font discovery (fontdb + fc-match, cached)
 ├── text.rs             # Text shaping via rustybuzz (HarfBuzz)
+├── bidi.rs             # Unicode Bidi Algorithm (UAX #9) for mixed LTR/RTL runs
 ├── util.rs             # Shared helpers (base64 decoder)
 ├── parser/
 │   ├── html.rs         # html5ever DOM builder
-│   ├── css/            # CSS parser, selector matching, @rules
+│   ├── css/            # CSS parser (lightningcss), selector matching, @rules, @media, @page, @import
 │   ├── markdown.rs     # pulldown-cmark wrapper with math support
 │   ├── math.rs         # LaTeX → MathNode AST parser
 │   ├── dom.rs          # DomNode, ElementNode, HtmlTag enum
@@ -139,6 +141,8 @@ src/
 │   └── math.rs         # LaTeX math layout (MathNode → MathGlyph)
 ├── render/
 │   ├── pdf.rs          # LayoutElement → PDF content streams
+│   ├── pdf/
+│   │   └── layout_elements.rs  # Per-LayoutElement PDF emission helpers
 │   ├── svg_to_pdf.rs   # SVG tree → PDF drawing operators
 │   ├── background.rs   # Background image/blur pipeline
 │   ├── pdf_fonts.rs    # Font subsetting and CIDFont embedding

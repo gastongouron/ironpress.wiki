@@ -8,7 +8,7 @@ Enable with:
 
 ```toml
 [dependencies]
-ironpress = { version = "1.3", features = ["wasm"] }
+ironpress = { version = "1.4", features = ["wasm"] }
 ```
 
 ### Exported Functions

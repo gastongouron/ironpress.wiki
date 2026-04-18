@@ -45,7 +45,7 @@ Each page has a content stream with PDF operators:
 
 ### Text Rendering
 
-As of v1.4.1, each line of text is rendered within a single BT/ET block, eliminating positioning errors from multiple BT/ET pairs per line.
+Each line of text is rendered within a single BT/ET block, eliminating positioning errors from multiple BT/ET pairs per line.
 
 ```
 BT                          % Begin text
@@ -238,10 +238,11 @@ Both linear (`<linearGradient>`) and radial (`<radialGradient>`) gradients are s
 
 `box-shadow` with blur is rendered via multi-layer semi-transparent concentric rectangles. Each layer is slightly larger and more transparent than the previous, approximating a Gaussian blur effect. Offset and color are applied per the CSS declaration.
 
-## Container Rendering (v1.4.1)
+## Container Rendering
 
 - **Borders in flex containers**: nested elements within flex containers correctly render their borders.
 - **Float:right positioning**: Container elements with `float: right` are positioned at the right edge of the available width.
+- **Nested children**: `render_container_children` dispatches each child into the same PDF-emission path used at the top level, so nested containers, SVG viewBox transforms, and `text-transform` all apply uniformly regardless of nesting depth.
 
 ## Opacity
 

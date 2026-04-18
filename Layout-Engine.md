@@ -4,7 +4,7 @@ The layout engine converts styled DOM nodes into positioned elements ready for P
 
 ## Module Structure
 
-As of v1.4.1, the layout engine is split into 12 modules under `src/layout/`:
+The layout engine is split into 12 modules under `src/layout/`:
 
 | Module | Responsibility |
 |--------|---------------|
@@ -35,7 +35,11 @@ As of v1.4.1, the layout engine is split into 12 modules under `src/layout/`:
 
 ### Text Metrics
 
-Standard font metrics use proper Times-Roman AFM data (previously used Helvetica approximation for Times).
+Standard font metrics use per-family AFM data (Helvetica, Times, Courier), not a single approximation for all serif/monospace fonts.
+
+### Bidirectional Text
+
+Mixed LTR/RTL content (Arabic, Hebrew interleaved with Latin) is reordered per the Unicode Bidirectional Algorithm (UAX #9) via the `unicode-bidi` crate. `src/bidi.rs` takes a list of text runs in logical order and returns them in visual order, reversing RTL segments so they render correctly in a LTR PDF context. Triggered automatically when runs contain RTL characters or when the paragraph is marked `dir="rtl"`.
 
 ## Supported HTML Elements
 
@@ -82,9 +86,11 @@ Walks the DOM tree, resolving CSS styles and producing flat `LayoutElement` vari
 
 Splits the flat element list into pages based on content height. Handles:
 
-- Margin collapsing (adjacent vertical margins merge per CSS spec)
+- Margin collapsing (adjacent vertical margins merge per CSS spec, including collapse-through-root with the body/html margin-top)
+- Chrome print-model body margins: `margin-top` applies only on page 1, `margin-bottom` only on the last page; left/right apply on every page
 - `page-break-before` / `page-break-after` / `page-break-inside: avoid`
 - Float regions (left/right)
+- Repeating `<thead>` on every page spanned by a long table
 
 ## Text Wrapping
 

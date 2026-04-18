@@ -166,8 +166,9 @@ Multiple transforms can be chained: `transform: rotate(10deg) scale(1.1) transla
 | Property | Values |
 |----------|--------|
 | `dir` attribute | `ltr`, `rtl` |
+| `direction` | `ltr`, `rtl` |
 
-The HTML `dir="rtl"` attribute sets right-to-left text direction and auto-applies `text-align: right`.
+The HTML `dir="rtl"` attribute (or CSS `direction: rtl`) sets right-to-left text direction and auto-applies `text-align: right`. Mixed LTR/RTL content is reordered per the Unicode Bidirectional Algorithm (UAX #9) so Arabic/Hebrew runs inside a Latin paragraph (or vice versa) render in visual order.
 
 ### Effects
 
@@ -254,11 +255,13 @@ Imports external stylesheets (local files only, path traversal blocked):
 @import "styles.css";
 ```
 
-## Layout Behavior Notes (v1.4.1)
+## Layout Behavior Notes
 
 - **Descendant selectors in text runs**: selectors like `pre code` and `div span` correctly apply styles within inline text collection.
 - **`margin-left`/`margin-right`**: properly applied on block elements.
 - **Percentage `width`**: resolves against the layout parent's width (not the style-time parent).
 - **List indentation**: uses `padding-left` matching Chrome UA defaults.
 - **Inline element padding**: renders correctly using a single BT block with boundary-only padding (no duplicate padding on each text segment).
-- **`vw`/`vh` units**: resolve against actual `@page` size (previously hardcoded to A4).
+- **`vw`/`vh` units**: resolve against actual `@page` size.
+- **Body background**: confined to the content area (inside `@page` margins), matching Chrome's print model.
+- **Body margins in print**: `margin-top` applies only on page 1, `margin-bottom` only on the last page; left/right apply every page. First in-flow child's `margin-top` collapses through root.

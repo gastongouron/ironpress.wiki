@@ -184,6 +184,10 @@ When a CSS `font-family` references a font not registered via `add_font()`, iron
 
 Font variant keys follow the pattern: `family` / `family__bold` / `family__italic` / `family__bold_italic`.
 
+### Caching
+
+System font discovery (fontdb scan) runs once per process and is cached via `OnceLock`. Repeated calls to `html_to_pdf()` reuse the scanned database rather than walking system font directories each time. Registered custom fonts are attached per-converter and do not share the cache.
+
 ## Unicode Fallback
 
 File: `src/system_fonts.rs`, `src/text.rs`, `src/render/pdf.rs`
