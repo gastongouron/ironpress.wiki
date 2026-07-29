@@ -2,7 +2,7 @@
 
 ironpress uses a multi-layer testing approach: unit tests, property-based tests, integration smoke tests, fuzzing, and a visual parity dashboard.
 
-## Unit Tests (2200+)
+## Unit Tests (3500+)
 
 Embedded in each module via `#[cfg(test)]`. Key areas:
 
@@ -102,22 +102,32 @@ cargo test --test pdf_smoke_tests
 cargo +nightly fuzz run fuzz_html -- -max_total_time=60
 ```
 
-## Visual Parity Dashboard
+## Visual Parity Harness
 
-HTML fixtures under `tests/fixtures/` (12 features, 6 combined scenarios, 6 edge cases — 24 total) are rendered by both ironpress and headless Chrome, rasterised to PNG, and compared pixel-by-pixel. The dashboard is published at <https://gastongouron.github.io/ironpress/parity/> and is regenerated on every CI run.
+A 1,662-fixture adversarial corpus lives in `tests/parity/`, one focused fixture per CSS feature, value, or interaction. As of v1.4.4 the harness reports **100% verified visual parity with Chromium**: 1,642 PASS / 0 FAIL / 20 reference-disputed.
+
+### How it works
+
+Both the ironpress candidate and the Chromium oracle are rasterised through the **same pinned `pdftoppm`** at 300 DPI — the harness never translates, registers, jitter-compensates, or fixture-tunes either raster. This same-rasterizer gate eliminates pipeline differences from the comparison.
+
+- **`refs.lock`** — authenticates each fixture, oracle PDF, renderer, fonts, and provenance.
+- **`baseline.json`** — tracks regression health separately from test history.
+- **HTML parity report** — published with full visual diffs on every CI run.
+- **Disputed references (20)** — remain reviewable with raw same-coordinate evidence; they are not converted to passes.
+
+### CI gate
+
+The parity gate runs in `.github/workflows/parity.yml` on every push and pull request.
+
+### Scripts
 
 ```bash
-# Render all fixtures with ironpress (matches Chrome's --print-to-pdf defaults: Letter, 28.8pt margins)
-./scripts/render-fixtures.sh /tmp/parity-pdfs
+# Run the full parity gate
+./scripts/parity.sh
 
-# Generate the reference PDFs via headless Chrome
-./scripts/generate-references.sh
+# Regenerate oracle PDFs for a specific category
+./scripts/parity-gen-refs.sh <category>
 
-# Diff them
-./scripts/compare-parity.sh
+# Authenticate the corpus (verify refs.lock integrity)
+./scripts/parity-gen-refs.sh --check
 ```
-
-Fixture categories:
-- `features/` — isolated CSS features (typography, flexbox, grid, tables, positioning, transforms, backgrounds, SVG, math, pseudo-elements, colors, box-model)
-- `combined/` — realistic documents exercising multiple features (article, dashboard, invoice, math-paper, resume, simple-report)
-- `edge-cases/` — stress tests (deep-nesting, empty-elements, long-table, overflow, page-breaks, unicode)

@@ -10,7 +10,7 @@ Pure Rust HTML/CSS/Markdown to PDF converter. No browser, no system dependencies
 - [Font System](Font-System): Standard fonts, custom TTF, Unicode/CJK fallback, Symbol encoding
 - [Math Engine](Math-Engine): LaTeX math support, parser, layout, rendering
 - [PDF Rendering](PDF-Rendering): PDF 1.4 generation, streaming, fonts, images, gradients, bookmarks
-- [Testing Strategy](Testing-Strategy): Unit, integration, property-based, fuzzing, parity dashboard
+- [Testing Strategy](Testing-Strategy): Unit, integration, property-based, fuzzing, parity report
 - [WASM & Playground](WASM-Playground): Browser compilation, playground app
 
 ## Language Bindings
