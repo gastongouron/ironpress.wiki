@@ -112,7 +112,7 @@ Key constants from TeX:
 - Math axis height: 0.25em (center of +, =, etc.)
 - Display large operator scale: 1.5x
 
-## Stage 3: PDF Rendering (`src/render/pdf.rs`)
+## Stage 3: PDF Rendering (`src/render/pdf/math.rs`)
 
 ### Font Selection
 

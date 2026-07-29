@@ -48,41 +48,78 @@ CSS cascade with full selector matching (tokenisation delegated to `lightningcss
 
 ### Stage 5: Layout (`src/layout/`)
 
-The layout engine is split into 12 focused modules (previously a single 16,500-line `engine.rs`, now ~10,300 lines for the dispatch core):
+The layout engine spans 40+ modules organized into subdirectories (previously a single 16,500-line `engine.rs`, now ~13,300 lines for the dispatch core):
 
 ```
 src/layout/
-├── mod.rs        — re-exports
-├── context.rs    — LayoutContext, LayoutEnv, Viewport, ParentBox, ContainingBlock
-├── block.rs      — layout_block_element (display:block/inline-block)
-├── flex.rs       — layout_flex_container (display:flex)
-├── grid.rs       — layout_grid_container (display:grid)
-├── inline.rs     — layout_inline_block_group
-├── table.rs      — flatten_table, TableCell
-├── text.rs       — collect_text_runs, wrap_text_runs, text measurement
-├── images.rs     — image/SVG loading, blur, base64
-├── helpers.rs    — pseudo-elements, BackgroundFields, list markers, positioning
-├── paginate.rs   — pagination, page breaks
-├── math.rs       — LaTeX math layout
-└── engine.rs     — dispatch core (flatten_element, route_element) + types + entry points
+├── mod.rs              — re-exports
+├── engine.rs           — dispatch core (flatten_element, route_element) + types + entry points
+├── context.rs          — LayoutContext, LayoutEnv, Viewport, ParentBox, ContainingBlock
+├── block.rs            — layout_block_element (display:block/inline-block)
+├── flex.rs             — layout_flex_container (display:flex)
+├── grid.rs             — layout_grid_container (display:grid)
+├── grid/               — grid fragmentation
+├── inline.rs           — layout_inline_block_group
+├── inline/             — row_cursor
+├── inline_box.rs       — inline box model
+├── inline_formatting.rs— inline formatting context
+├── inline_formatting/  — flow helpers
+├── table.rs            — flatten_table, TableCell
+├── table/collapsed_borders/ — collapsed border conflict resolution, grid, model
+├── text.rs             — collect_text_runs, wrap_text_runs, text measurement
+├── text_emphasis.rs    — CSS text-emphasis marks
+├── vertical_text.rs    — vertical writing modes
+├── images/             — image/SVG loading, placement, raster, source (replaces images.rs)
+├── helpers.rs          — pseudo-elements, BackgroundFields, positioning
+├── list_markers.rs     — list marker vector shapes (disc, circle, square, etc.)
+├── paginate.rs         — pagination, page breaks
+├── paginate/           — measurement helpers
+├── math.rs             — LaTeX math layout
+├── elements/           — concrete layout node structs (see below)
+├── filter/             — CSS filter pipeline (blur, drop-shadow, surface compositing)
+├── multicol.rs         — CSS multi-column layout entry
+├── multicol/           — distribution, fill, flow, fragments, geometry, items, page_rows
+├── fragmentation/      — forced breaks, graphical overflow
+├── page_context.rs     — @page rule context
+├── page_values.rs      — @page descriptor values
+├── print_scale.rs      — print-fit scaling
+├── flow_metrics.rs     — margin collapsing, MarginHolder trait
+├── box_model.rs        — box model geometry
+├── cells.rs            — cell layout helpers
+├── root_formatting.rs  — root formatting context (ICB)
+├── roundoff.rs         — subpixel rounding
+├── traversal.rs        — tree traversal utilities
+├── units.rs            — layout unit conversions
+└── tests/              — integration tests
 ```
 
 `LayoutContext` flows through the layout tree, replacing scattered width/height/containing-block parameters. `LayoutEnv` bundles rules, fonts, and counter_state.
 
-Converts styled DOM nodes into positioned `LayoutElement`s:
+Converts styled DOM nodes into a heterogeneous layout tree. `LayoutElement` is a trait (not an enum), with concrete structs in `src/layout/elements/`:
 
 ```
-LayoutElement::TextBlock  : paragraphs, headings, inline content
-LayoutElement::TableRow   : table rows with cells
-LayoutElement::GridRow    : CSS grid rows
-LayoutElement::FlexRow    : flexbox rows
-LayoutElement::Image      : JPEG/PNG images
-LayoutElement::Svg        : inline SVG, SVG backgrounds
-LayoutElement::MathBlock  : LaTeX math expressions
-LayoutElement::ProgressBar: <progress>/<meter>
-LayoutElement::HorizontalRule
-LayoutElement::PageBreak
+TextBlock           — paragraphs, headings, inline content
+TableRow / Table    — table rows with cells, collapsed border geometry
+GridRow / GridContent — CSS grid rows
+FlexRow / FlexContent — flexbox rows
+Container           — nested block containers with children
+Image / Svg         — JPEG/PNG images, inline SVG
+MathBlock           — LaTeX math expressions
+ProgressBar         — <progress>/<meter>
+HorizontalRule      — <hr>
+ColumnRule           — column-rule between multicol columns
+PageBreak           — forced page breaks
+MulticolContainer   — CSS multi-column containers
 ```
+
+Each struct owns its data and exposes shared behavior via capability traits (`MarginHolder`, `InlineFlowExtent`, `ReplacedElement`, etc.). Visitor dispatch (`LayoutVisitor`) is the single object-safe boundary.
+
+Additional layout subsystems:
+- **Multicol** (`src/layout/multicol/`): CSS multi-column layout with column balancing, fragmentation, and column rules
+- **Filter pipeline** (`src/layout/filter/`): CSS filter effects (blur, drop-shadow) with surface compositing, raster frames, and paint-space calculations
+- **Collapsed table borders** (`src/layout/table/collapsed_borders/`): border conflict resolution per CSS 2.1 spec
+- **Text emphasis** (`src/layout/text_emphasis.rs`): CSS `text-emphasis` marks
+- **List markers** (`src/layout/list_markers.rs`): list marker glyphs as vector shapes (disc, circle, square, etc.)
 
 Pagination splits elements into `Page` structs based on available content height. Margins collapse per CSS spec, including margin-collapse-through-root (body/html margin-top merges with the first in-flow child's margin-top). Following Chrome's print model, body `margin-top` applies only on the first page and `margin-bottom` only on the last page; left/right margins apply on every page.
 
@@ -91,67 +128,225 @@ Pagination splits elements into `Page` structs based on available content height
 Generates PDF 1.4 with:
 - 14 standard fonts (Helvetica, Times, Courier families + Symbol)
 - Custom font embedding as CIDFontType2/Identity-H with glyph subsetting and ToUnicode CMap
+- Type 3 fonts for list marker glyphs (`type3_fonts.rs`)
 - Text shaping via HarfBuzz (rustybuzz) for correct ligatures and kerning
+- Origin-aware text decorations (`text_decoration/`, `text_support/decoration/`) with ink-skip logic
 - System font discovery via fontdb + fontconfig fallback
 - Link annotations, heading bookmarks (PDF outlines)
-- Image embedding (JPEG DCTDecode, PNG FlateDecode)
+- Image embedding (JPEG DCTDecode, PNG FlateDecode) with raster quality DPI control (`RasterQuality`)
 - Background images (SVG and raster) with blur filter pipeline
-- Gradient shading (linear/radial) via shared shading helpers
+- @page backgrounds with `:first`/`:left`/`:right`/`:blank` pseudo-class selectors
+- Gradient shading (linear/radial/conic) via shared shading helpers; conic gradients in `conic_gradients.rs`
 - SVG rendering with `<image>`, `<use>`, arc paths, `<linearGradient>`, `<clipPath>`, `preserveAspectRatio`
+- CSS filter rendering pipeline (`render/filter/`): color matrix, color-space conversions, surface compositing
+- Blend modes (`blend.rs`) via ExtGState
 - Opacity via ExtGState
+- Stacking context and compositing (`stacking.rs`, `compositing.rs`)
+- Border rendering subsystem (`border_geometry/`, `border_paint/`, `border_images/`)
+- Pattern fills (`patterns/`) for tiled backgrounds
+- Mask geometry and paint for clipping and luminance masks
 
 ## Module Map
 
 ```
 src/
-├── lib.rs              # Public API (html_to_pdf, markdown_to_pdf, HtmlConverter)
-├── types.rs            # PageSize, Margin, Color
-├── error.rs            # IronpressError
-├── fonts.rs            # Adobe Font Metrics (AFM) for standard fonts
-├── system_fonts.rs     # System font discovery (fontdb + fc-match, cached)
-├── text.rs             # Text shaping via rustybuzz (HarfBuzz)
-├── bidi.rs             # Unicode Bidi Algorithm (UAX #9) for mixed LTR/RTL runs
-├── util.rs             # Shared helpers (base64 decoder)
+├── lib.rs                # Public API (html_to_pdf, markdown_to_pdf, HtmlConverter)
+├── cli.rs                # CLI binary entry point
+├── types.rs              # PageSize, Margin, Color
+├── error.rs              # IronpressError
+├── fonts.rs              # Adobe Font Metrics (AFM) for standard fonts
+├── system_fonts.rs       # System font discovery (fontdb + fc-match, cached)
+├── text.rs               # Text shaping via rustybuzz (HarfBuzz)
+│   └── run_coalescing.rs # Merge adjacent same-style text runs
+├── bidi.rs               # Unicode Bidi Algorithm (UAX #9) for mixed LTR/RTL runs
+├── util.rs               # Shared helpers (base64 decoder)
+│
 ├── parser/
-│   ├── html.rs         # html5ever DOM builder
-│   ├── css/            # CSS parser (lightningcss), selector matching, @rules, @media, @page, @import
-│   ├── markdown.rs     # pulldown-cmark wrapper with math support
-│   ├── math.rs         # LaTeX → MathNode AST parser
-│   ├── dom.rs          # DomNode, ElementNode, HtmlTag enum
-│   ├── svg.rs          # SVG element parser
-│   ├── jpeg.rs         # JPEG decoder for PDF embedding
-│   ├── png.rs          # PNG decoder (IHDR, IDAT, palette)
-│   └── ttf.rs          # TrueType font parser (cmap, metrics)
+│   ├── html.rs           # html5ever DOM builder
+│   ├── dom.rs            # DomNode, ElementNode, HtmlTag enum
+│   ├── markdown.rs       # pulldown-cmark wrapper with math support
+│   ├── math.rs           # LaTeX → MathNode AST parser
+│   ├── svg.rs            # SVG element parser
+│   ├── jpeg.rs           # JPEG decoder for PDF embedding
+│   ├── png.rs            # PNG decoder (IHDR, IDAT, palette)
+│   ├── ttf.rs            # TrueType font parser (cmap, metrics)
+│   └── css/              # CSS parser (lightningcss), selector matching, @rules
+│       ├── mod.rs        # Top-level CSS parsing
+│       ├── lightning.rs  # lightningcss integration
+│       ├── selectors.rs  # Selector matching
+│       ├── rules.rs      # @-rule parsing
+│       ├── values.rs     # CSS value parsing
+│       ├── model.rs      # CssRule model types
+│       ├── page.rs       # @page rules
+│       ├── page_descriptors.rs # @page descriptor parsing
+│       ├── media.rs      # @media evaluation
+│       ├── imports.rs    # @import resolution
+│       ├── inline/       # Inline style parsing (border-image)
+│       └── math/         # calc() / CSS math functions (ast, parser, evaluate)
+│
 ├── style/
-│   ├── computed.rs     # CSS property resolution, ComputedStyle
-│   └── resolve.rs      # Length/unit resolution (calc, rem, vw/vh)
+│   ├── mod.rs            # Re-exports
+│   ├── computed.rs       # CSS property resolution, ComputedStyle
+│   ├── computed/         # Computed-value sub-modules
+│   │   ├── borders/      # Border computed values (declaration, mapping, values)
+│   │   ├── filter.rs     # CSS filter function resolution
+│   │   ├── gradient_geometry.rs # Gradient endpoint computation
+│   │   ├── text_decoration.rs   # text-decoration computed values
+│   │   └── transforms.rs        # CSS transform resolution
+│   ├── resolve/          # Length/unit resolution (calc, rem, vw/vh)
+│   │   ├── mod.rs
+│   │   └── tests.rs
+│   ├── defaults.rs       # UA default styles (heading sizes, margins)
+│   ├── font_metrics.rs   # Font metric queries for ex/ch/ic units
+│   ├── html_cascade.rs   # HTML presentational-hint cascade
+│   └── raster_quality.rs # RasterQuality DPI control for image rendering
+│
 ├── layout/
-│   ├── mod.rs          # Re-exports
-│   ├── context.rs      # LayoutContext, LayoutEnv, Viewport, ParentBox, ContainingBlock
-│   ├── engine.rs       # Dispatch core (flatten_element, route_element) + types + entry points
-│   ├── block.rs        # layout_block_element (display:block/inline-block)
-│   ├── flex.rs         # layout_flex_container (display:flex)
-│   ├── grid.rs         # layout_grid_container (display:grid)
-│   ├── inline.rs       # layout_inline_block_group
-│   ├── table.rs        # flatten_table, TableCell
-│   ├── text.rs         # collect_text_runs, wrap_text_runs, text measurement
-│   ├── images.rs       # Image/SVG loading, blur, base64
-│   ├── helpers.rs      # Pseudo-elements, BackgroundFields, list markers, positioning
-│   ├── paginate.rs     # Pagination, page breaks
-│   └── math.rs         # LaTeX math layout (MathNode → MathGlyph)
+│   ├── mod.rs            # Re-exports
+│   ├── engine.rs         # Dispatch core (~13,300 lines)
+│   ├── context.rs        # LayoutContext, LayoutEnv, Viewport, ContainingBlock
+│   ├── block.rs          # display:block / inline-block
+│   ├── flex.rs           # display:flex
+│   ├── grid.rs           # display:grid
+│   ├── grid/             # Grid fragmentation
+│   ├── inline.rs         # Inline block groups
+│   ├── inline/           # Row cursor
+│   ├── inline_box.rs     # Inline box model
+│   ├── inline_formatting.rs # Inline formatting context
+│   ├── inline_formatting/   # Flow helpers
+│   ├── table.rs          # Table layout
+│   ├── table/collapsed_borders/ # Collapsed border conflict, grid, model
+│   ├── text.rs           # Text runs, wrapping, measurement
+│   ├── text_emphasis.rs  # CSS text-emphasis marks
+│   ├── vertical_text.rs  # Vertical writing modes
+│   ├── math.rs           # LaTeX math layout
+│   ├── helpers.rs        # Pseudo-elements, positioning
+│   ├── list_markers.rs   # List marker vector shapes
+│   ├── paginate.rs       # Pagination, page breaks
+│   ├── paginate/         # Measurement helpers
+│   ├── elements/         # Concrete layout node structs (trait-based)
+│   │   ├── mod.rs        # LayoutElement trait + re-exports
+│   │   ├── text.rs       # TextBlock
+│   │   ├── container.rs  # Container (nested children)
+│   │   ├── flex.rs       # FlexRow, FlexContent
+│   │   ├── grid.rs       # GridRow, GridContent
+│   │   ├── table.rs      # TableRow, Table, collapsed borders
+│   │   ├── media.rs      # Image, Svg, ReplacedContent
+│   │   ├── multicol.rs   # MulticolContainer, MulticolColumn
+│   │   ├── misc.rs       # HorizontalRule, MathBlock, ProgressBar, ColumnRule
+│   │   ├── metadata.rs   # PageBreak, NamedString, RunningElement
+│   │   ├── background.rs # BackgroundBox geometry
+│   │   ├── placement.rs  # FragmentPlacement
+│   │   ├── fragmentation.rs # Box fragmentation
+│   │   ├── principal.rs  # PrincipalBox trait
+│   │   ├── stacking.rs   # Stacking context participation
+│   │   └── properties.rs # Property accessors + properties/paint_group.rs
+│   ├── images/           # Image loading, placement, raster, SVG source
+│   ├── filter/           # CSS filter pipeline
+│   │   ├── mod.rs        # Filter dispatch
+│   │   ├── materialize/  # Filter materialization (child frames, traversal)
+│   │   └── surface/      # Surface compositing (canvas, clip, geometry, painter)
+│   ├── multicol/         # Multi-column layout (distribution, fill, flow, fragments, geometry)
+│   ├── fragmentation/    # Forced breaks, graphical overflow
+│   ├── page_context.rs   # @page rule context
+│   ├── page_values.rs    # @page descriptor values
+│   ├── print_scale.rs    # Print-fit scaling
+│   ├── flow_metrics.rs   # Margin collapsing
+│   ├── box_model.rs      # Box model geometry
+│   ├── cells.rs          # Cell layout helpers
+│   ├── root_formatting.rs # Root formatting context
+│   ├── roundoff.rs       # Subpixel rounding
+│   ├── traversal.rs      # Tree traversal utilities
+│   ├── units.rs          # Layout unit conversions
+│   └── tests/            # Integration tests
+│
 ├── render/
-│   ├── pdf.rs          # LayoutElement → PDF content streams
-│   ├── pdf/
-│   │   └── layout_elements.rs  # Per-LayoutElement PDF emission helpers
-│   ├── svg_to_pdf.rs   # SVG tree → PDF drawing operators
-│   ├── background.rs   # Background image/blur pipeline
-│   ├── pdf_fonts.rs    # Font subsetting and CIDFont embedding
-│   ├── shading.rs      # Shared gradient shading helpers
-│   └── svg_geometry.rs # SVG viewport/viewBox placement math
+│   ├── mod.rs            # Re-exports
+│   ├── pdf/              # PDF content stream generation
+│   │   ├── mod.rs        # Top-level PDF rendering (was pdf.rs)
+│   │   ├── document.rs   # PDF document structure
+│   │   ├── writer.rs     # Low-level PDF object writer
+│   │   ├── writer_output.rs # Writer output buffering
+│   │   ├── writer_images/    # Image stream writing (cache, scale, streams)
+│   │   ├── writer_masks.rs   # Mask writing (coverage, radial)
+│   │   ├── writer_masks/
+│   │   ├── resources.rs  # PDF resource dictionaries
+│   │   ├── layout_elements.rs # Per-element PDF emission dispatch
+│   │   ├── page_elements/     # Page-level element rendering (container, flex, media, tables, text)
+│   │   ├── container.rs       # Container rendering + container/ (flex, media, nested, text)
+│   │   ├── flow_layout.rs     # Normal flow layout rendering
+│   │   ├── stacking.rs        # Stacking context rendering
+│   │   ├── compositing.rs     # Blend mode compositing
+│   │   ├── clipping.rs        # Clip path rendering
+│   │   ├── occlusion.rs       # Occlusion culling
+│   │   ├── transforms.rs      # CSS transform rendering
+│   │   ├── projection.rs      # 3D projection
+│   │   ├── backgrounds.rs     # Background painting
+│   │   ├── background_images.rs # Background image rendering
+│   │   ├── shadows.rs         # Box shadow rendering
+│   │   ├── flex_cell_shadows.rs # Flex/cell shadow effects
+│   │   ├── cell_effects.rs    # Table cell effects
+│   │   ├── border_geometry/   # Border geometry (scrollbars, square, stroke)
+│   │   ├── border_paint/      # Border painting (bevel, column rules, side paint, uniform)
+│   │   ├── border_images/     # Border image rendering (raster, source)
+│   │   ├── border_support.rs  # Border helpers
+│   │   ├── table_borders/     # Collapsed table border rendering (background, geometry, strokes)
+│   │   ├── nested_rows/       # Nested row rendering (grid, table)
+│   │   ├── linear_gradients.rs    # Linear gradient rendering
+│   │   ├── radial_gradients.rs    # Radial gradient rendering
+│   │   ├── conic_gradients.rs     # Conic gradient rendering
+│   │   ├── function_gradients.rs  # CSS gradient function evaluation
+│   │   ├── gradient_support.rs    # Gradient helpers
+│   │   ├── gradient_rasters.rs    # Gradient rasterization
+│   │   ├── affine_solids.rs       # Affine solid fills
+│   │   ├── masks.rs          # Mask rendering
+│   │   ├── mask_geometry.rs  # Mask geometry computation
+│   │   ├── mask_paint.rs     # Mask painting
+│   │   ├── patterns.rs       # Pattern fill dispatch
+│   │   ├── patterns/         # Pattern subsystem (layers, objects, paint, writer)
+│   │   ├── images.rs         # Image rendering
+│   │   ├── raster_effects.rs # Raster effect rendering
+│   │   ├── raster_placement.rs # Raster placement
+│   │   ├── pdf_text.rs       # Text rendering dispatch
+│   │   ├── text_runs.rs      # Text run rendering
+│   │   ├── text_lines.rs     # Text line rendering
+│   │   ├── text_baselines.rs # Baseline alignment
+│   │   ├── text_shaping.rs   # Shaped text output
+│   │   ├── text_support.rs   # Text helpers + decoration/ (stroke)
+│   │   ├── line_metrics.rs   # Line metric computation
+│   │   ├── type3_fonts.rs    # Type 3 fonts for list markers
+│   │   ├── math.rs           # Math expression rendering
+│   │   ├── geometry/         # Geometry helpers (boxes, rounded corners)
+│   │   ├── page_marks.rs     # Crop/bleed marks
+│   │   ├── page_paint_plan.rs # Page painting order
+│   │   └── tests/            # Render tests
+│   ├── pdf_fonts.rs      # Font subsetting and CIDFont embedding
+│   ├── pdf_syntax.rs     # PDF syntax helpers
+│   ├── svg_to_pdf.rs     # SVG tree → PDF drawing operators
+│   ├── svg_geometry.rs   # SVG viewport/viewBox placement math
+│   ├── background.rs     # Background image/blur pipeline
+│   ├── background/       # Background subsystem (bleed, tiles)
+│   ├── blend.rs          # Blend mode definitions
+│   ├── blur/             # Blur effects (box shadows, discrete, drop shadow, glyphs, images, surface, SVG)
+│   ├── borders/          # Border rendering (geometry, styles)
+│   ├── curves.rs         # Bezier curve utilities
+│   ├── filter/           # Filter rendering (color, color space, surface)
+│   ├── gradient_sampling.rs # Gradient color sampling
+│   ├── raster_pixels.rs  # Raster pixel operations
+│   ├── raster_scale.rs   # Raster scaling
+│   ├── shading.rs        # Shared gradient shading helpers
+│   ├── text_decoration.rs    # Text decoration rendering
+│   └── text_decoration/      # Ink-skip logic
+│
 ├── security/
-│   └── sanitizer.rs    # HTML sanitization
+│   ├── mod.rs            # Re-exports
+│   ├── sanitizer.rs      # HTML sanitization
+│   ├── sanitizer/        # Sanitizer tests
+│   ├── resources.rs      # Resource loading security
+│   └── resources/        # Resource security tests
+│
 └── bin/
-    └── cli.rs          # CLI binary
+    └── cli.rs            # CLI binary
 ```
 
 ## Data Flow

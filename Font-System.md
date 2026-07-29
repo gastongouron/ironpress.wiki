@@ -53,7 +53,7 @@ Key mappings:
 | U+2260 | 0xB9 | not-equal |
 | U+2192 | 0xAE | right arrow |
 
-See `unicode_to_symbol()` in `src/render/pdf.rs` for the full mapping table.
+See `unicode_to_symbol()` in `src/render/pdf/math.rs` for the full mapping table.
 
 ## Adobe Font Metrics (AFM)
 

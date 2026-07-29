@@ -46,7 +46,12 @@ Both support `content: "text"` and `content: counter()`.
 | `font-weight` | `normal`, `bold`, numeric (100-900) |
 | `font-style` | `normal`, `italic` |
 | `text-align` | `left`, `center`, `right`, `justify` |
-| `text-decoration` | `underline`, `line-through`, `none` |
+| `text-decoration` | `underline`, `overline`, `line-through`, `none` |
+| `text-decoration-style` | `solid`, `wavy` |
+| `text-decoration-thickness` | length |
+| `text-decoration-color` | color value |
+| `text-decoration-skip-ink` | `auto`, `none`, `all` |
+| `text-underline-offset` | length |
 | `text-transform` | `uppercase`, `lowercase`, `capitalize`, `none` |
 | `text-indent` | length |
 | `text-overflow` | `clip`, `ellipsis` |
@@ -84,20 +89,21 @@ Both support `content: "text"` and `content: counter()`.
 |----------|--------|
 | `background-color` | color value |
 | `background` | shorthand |
-| `background-image` | `linear-gradient()`, `radial-gradient()`, SVG data URIs, raster image URLs |
+| `background-image` | `linear-gradient()`, `radial-gradient()`, `conic-gradient()`, SVG data URIs, raster image URLs |
+| `background-attachment` | `scroll`, `fixed`, `local` |
 | `background-origin` | `padding-box`, `border-box`, `content-box` |
 | `background-position` | keywords, length |
 | `background-size` | keywords, length |
 | `background-repeat` | keywords |
 
-Gradient syntax: `linear-gradient(direction, color1, color2, ...)` with color stops.
+Gradient syntax: `linear-gradient(direction, color1, color2, ...)` with color stops. All three gradient functions also support a `repeating-` prefix (e.g. `repeating-conic-gradient()`).
 
 ### Layout
 
 | Property | Values |
 |----------|--------|
-| `display` | `block`, `inline`, `flex`, `grid`, `none` |
-| `position` | `static`, `relative`, `absolute` |
+| `display` | `block`, `inline`, `inline-block`, `flex`, `inline-flex`, `grid`, `inline-grid`, `table`, `inline-table`, `table-row-group`, `table-header-group`, `table-footer-group`, `table-row`, `table-cell`, `table-column-group`, `table-column`, `table-caption`, `list-item`, `none` |
+| `position` | `static`, `relative`, `absolute`, `fixed`, `sticky` |
 | `top`, `left` | length |
 | `float` | `left`, `right`, `none` (right works correctly on Container + TextBlock) |
 | `clear` | `left`, `right`, `both`, `none` |
@@ -138,6 +144,19 @@ Gradient syntax: `linear-gradient(direction, color1, color2, ...)` with color st
 | `border-spacing` | length |
 | `table-layout` | `auto`, `fixed` |
 
+### Multi-column Layout
+
+| Property | Values |
+|----------|--------|
+| `column-count` | integer, `auto` |
+| `column-width` | length, `auto` |
+| `columns` | shorthand for `column-count` and `column-width` |
+| `column-gap` | length, `%`, `normal` |
+| `column-rule` | shorthand: `width style color` |
+| `column-rule-width`, `column-rule-style`, `column-rule-color` | individual longhands |
+| `column-span` | `none`, `all` |
+| `column-fill` | `balance`, `auto` |
+
 ### Lists
 
 | Property | Values |
@@ -175,8 +194,14 @@ The HTML `dir="rtl"` attribute (or CSS `direction: rtl`) sets right-to-left text
 | Property | Values |
 |----------|--------|
 | `box-shadow` | `offset-x offset-y color`, `offset-x offset-y blur-radius color` (blur via multi-layer approximation) |
-| `clip-path` | On SVG shapes: `rect()`, `circle()`, `path()`, etc. |
-| `filter` | `blur(radius)` |
+| `clip-path` | `circle()`, `ellipse()`, `inset()`, `polygon()`, `path()`, `rect()`, `xywh()`, `url(#id)`; applies to any element |
+| `filter` | `grayscale()`, `sepia()`, `invert()`, `brightness()`, `contrast()`, `saturate()`, `hue-rotate()`, `opacity()`, `blur()`, `drop-shadow()` |
+| `mix-blend-mode` | `normal`, `multiply`, `screen`, `overlay`, `darken`, `lighten`, `color-dodge`, `color-burn`, `hard-light`, `soft-light`, `difference`, `exclusion`, `hue`, `saturation`, `color`, `luminosity` |
+| `background-blend-mode` | same keywords as `mix-blend-mode`; comma-separated list for multiple background layers |
+| `isolation` | `auto`, `isolate` |
+| `object-fit` | `fill`, `contain`, `cover`, `none`, `scale-down` |
+| `object-position` | keyword/length/percentage pairs (e.g. `center`, `50% 50%`, `left 10px`) |
+| `mask-image` | `linear-gradient()`, `radial-gradient()`, `conic-gradient()`, `url()` (SVG data URI or file), `url(#id)` reference; multi-layer via comma list |
 
 ## Colors
 
@@ -224,7 +249,22 @@ Controls page dimensions and margins:
 }
 ```
 
-Supported sizes: `A4`, `Letter`, `Legal`, `A3`, `A5`, or custom `width height`.
+Supported sizes: `A4`, `A3`, `A5`, `B5`, `JIS-B4`, `JIS-B5`, `Letter`, `Legal`, `Ledger`, `portrait`, `landscape`, or custom `width height`.
+
+#### Page selectors
+
+| Selector | Example | Description |
+|----------|---------|-------------|
+| (universal) | `@page { ... }` | Matches every page |
+| `:first` | `@page :first { ... }` | First page only |
+| `:left` | `@page :left { ... }` | Left (even) pages |
+| `:right` | `@page :right { ... }` | Right (odd) pages |
+| `:blank` | `@page :blank { ... }` | Blank pages |
+| Named | `@page cover { ... }` | Pages using `page: cover` |
+| Compound | `@page chapter:left:first { ... }` | Selectors can be combined |
+| List | `@page title, chapter:right { ... }` | Comma-separated selector list |
+
+Additional `@page` properties: `bleed`, `marks` (crop/cross), `page-orientation`, `counter-reset`, `counter-increment`, and `background`/`background-*` for bleed-area painting.
 
 ### @font-face
 
