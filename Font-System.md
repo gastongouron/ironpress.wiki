@@ -119,7 +119,8 @@ let pdf = HtmlConverter::new()
 }
 ```
 
-Supports local files (relative to `base_path`) and remote URLs (with `remote` feature).
+Supports local files authorized by `base_path` and remote URLs authorized by
+the `remote` feature policy. See [Resource Security](Resource-Security).
 
 ### TTF Parser (`src/parser/ttf.rs`)
 

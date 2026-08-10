@@ -340,8 +340,8 @@ The `images/` directory handles image loading, sizing, and format detection:
 
 | Module | Responsibility |
 |--------|---------------|
-| `loader.rs` | `load_image_from_element()`, `load_image_bytes()` -- data-URI, local file, and remote URL loading |
-| `source.rs` | `fetch_remote_url()`, `load_image_data()`, `base64_encode()` -- raw byte fetching and encoding |
+| `loader.rs` | `load_image_from_element()`, `load_image_bytes()` -- image parsing and layout assets |
+| `source.rs` | Raster dimensions and base64 encoding helpers |
 | `placement.rs` | `compute_image_placement()`, `compute_replaced_content_placement()` -- aspect-ratio-preserving sizing within available width |
 | `raster.rs` | `crop_raster_asset()`, `decode_asset_to_rgba()` -- raster image cropping and decoding |
 | `svg.rs` | `resolve_svg_image_size()`, `resolve_svg_element_size()`, `sync_svg_tree_to_layout_box()` -- SVG intrinsic sizing and viewBox alignment |
@@ -356,6 +356,10 @@ The `images/` directory handles image loading, sizing, and format detection:
 <!-- Remote URL (requires "remote" feature) -->
 <img src="https://example.com/photo.jpg" width="300" height="200">
 ```
+
+Every source above passes through the conversion-owned loader. Local files need
+an authorized base or root. Remote sources follow the SSRF policy described in
+[Resource Security](Resource-Security).
 
 JPEG images are embedded with DCTDecode (native PDF). PNG images are decoded and re-compressed with FlateDecode. See [PDF Rendering](PDF-Rendering#images) for embedding details.
 

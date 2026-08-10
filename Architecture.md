@@ -342,8 +342,8 @@ src/
 │   ├── mod.rs            # Re-exports
 │   ├── sanitizer.rs      # HTML sanitization
 │   ├── sanitizer/        # Sanitizer tests
-│   ├── resources.rs      # Resource loading security
-│   └── resources/        # Resource security tests
+│   ├── network.rs        # Remote transport and SSRF controls
+│   └── resources/        # Resource policy, loader, CSS rewriting, tests
 │
 └── bin/
     └── cli.rs            # CLI binary
@@ -370,9 +370,14 @@ markdown_to_pdf("# Title\n\n$x^2$")
 
 ## Security
 
-File: `src/security/sanitizer.rs`
+Files: `src/security/sanitizer.rs`, `src/security/resources/`, and
+`src/security/network.rs`.
 
 HTML is sanitized by default before conversion. Sanitization can be disabled with `.sanitize(false)` if you trust the input.
+
+HTML sanitization, local-file access, and remote access are separate controls.
+See [Resource Security](Resource-Security) for the complete policy and the
+1.5.1 migration note.
 
 ### Element sanitization
 
@@ -385,23 +390,26 @@ HTML is sanitized by default before conversion. Sanitization can be disabled wit
 
 ### SVG sanitization
 
-Inline `<svg>` blocks are additionally sanitized: `<script>`, `<foreignObject>`, `<use>`, `<image>`, `<style>`, and event handlers are stripped.
+Inline SVG blocks are additionally sanitized. Script-capable elements and
+event handlers are removed. Nested image references use the same resource
+policy as HTML and CSS images.
 
 ### Resource limits
 
 | Resource | Limit |
 |----------|-------|
 | Input HTML size | 10 MB |
-| DOM nesting depth | 100 levels |
+| DOM nesting depth | 500 levels |
 | Remote resource size | 10 MB per resource |
 | PNG IDAT decompression | 50 MB |
 | CSS `@import` cumulative payload | 10 MB |
 
 ### CSS sanitization
 
-- External `url()` and `expression()` removed from `<style>` blocks
-- `@import` and `@font-face` load local files only by default (paths sandboxed to `base_dir`)
-- Remote URLs require the `remote` feature flag
+- `expression()` and unsupported URL schemes are removed.
+- CSS `url()` references pass through the shared resource policy.
+- CSS `@import` remains local-only and confined to the authorized root.
+- Remote fonts and images require the `remote` feature.
 
 ### Font safety
 
@@ -427,7 +435,7 @@ The HTML parsing, layout, and rendering remain synchronous (CPU-bound). Async is
 Enable the `remote` feature to load images and fonts from HTTP/HTTPS URLs:
 
 ```toml
-ironpress = { version = "1.4", features = ["remote"] }
+ironpress = { version = "1.5.1", features = ["remote"] }
 ```
 
 ```html
@@ -441,4 +449,11 @@ ironpress = { version = "1.4", features = ["remote"] }
 </style>
 ```
 
-Remote resources are capped at 10 MB each. Without the `remote` feature, remote URLs are silently ignored (no network requests are made). The `remote` feature is not available in WASM builds.
+Starting with 1.5.1, non-public addresses are denied by default. Redirects are
+checked again, resolved addresses are pinned to the connection, and each body
+is capped at 10 MB by default. Without `remote`, no network request is made and
+the optional network dependencies are not compiled. The feature is unavailable
+in WASM builds.
+
+See [Resource Security](Resource-Security) for configuration examples, proxy
+behavior, and server deployment guidance.
