@@ -8,60 +8,70 @@ Enable with:
 
 ```toml
 [dependencies]
-ironpress = { version = "1.4", features = ["wasm"] }
+ironpress = { version = "1.5", default-features = false, features = ["wasm"] }
 ```
 
-### Exported Functions
+### Exported API
 
-```rust
-#[wasm_bindgen(js_name = "htmlToPdf")]
-pub fn html_to_pdf(html: &str) -> Result<Uint8Array, JsError>
-
-#[wasm_bindgen(js_name = "markdownToPdf")]
-pub fn markdown_to_pdf(md: &str) -> Result<Uint8Array, JsError>
-
-#[wasm_bindgen(js_name = "htmlToPdfCustom")]
-pub fn html_to_pdf_custom(
-    html: &str,
-    page_width: f32, page_height: f32,
-    margin_top: f32, margin_right: f32,
-    margin_bottom: f32, margin_left: f32,
-) -> Result<Uint8Array, JsError>
-```
+The package keeps the `htmlToPdf`, `markdownToPdf`, and `htmlToPdfCustom`
+functions for simple calls. `HtmlConverter` is the reusable API for composing
+page geometry, quality, sanitization, headers, footers, and fonts.
 
 ### Building
 
 ```bash
-wasm-pack build --target web --features wasm
+wasm-pack build --target web --no-default-features --features wasm
 ```
 
 Produces:
-- `pkg/ironpress_bg.wasm`: WASM binary (~900 KB)
+- `pkg/ironpress_bg.wasm`: WASM binary
 - `pkg/ironpress.js`: JS glue code
 - `pkg/ironpress.d.ts`: TypeScript definitions
 
 ### Usage in JavaScript
 
 ```javascript
-import init, { htmlToPdf, markdownToPdf } from './ironpress.js';
+import init, { HtmlConverter } from './ironpress.js';
 
 await init();
 
-const pdfBytes = htmlToPdf('<h1>Hello</h1><p>World</p>');
+const converter = new HtmlConverter();
+converter.pageSize('Letter');
+converter.margin(36);
+converter.footer('Page {page} of {pages}');
+
+const pdfBytes = converter.htmlToPdf('<h1>Hello</h1><p>World</p>');
 const blob = new Blob([pdfBytes], { type: 'application/pdf' });
 const url = URL.createObjectURL(blob);
 window.open(url);
+converter.free();
 ```
 
 ### Usage with Markdown + Math
 
 ```javascript
-const pdfBytes = markdownToPdf(`
+const pdfBytes = converter.markdownToPdf(`
 # Euler's Identity
 
 $$e^{i\\pi} + 1 = 0$$
 `);
 ```
+
+### Optional font packs
+
+The base module contains Latin, Arabic, Hebrew, and common Unicode coverage.
+Full regional CJK and monochrome emoji coverage is distributed separately.
+
+```javascript
+const converter = new HtmlConverter();
+const response = await fetch('/fonts/ironpress-font-cjk-jp.ttf');
+const bytes = new Uint8Array(await response.arrayBuffer());
+converter.addFontPack('cjk-jp', bytes);
+const pdfBytes = converter.htmlToPdf("<p lang='ja'>日本語</p>");
+```
+
+The host owns downloading and caching. Ironpress never fetches a font pack
+during conversion.
 
 ## Playground
 
@@ -114,9 +124,10 @@ python3 -m http.server 8080
 
 The WASM binary must be in the same directory. Build with `wasm-pack` first.
 
-## Performance Notes
+## Runtime notes
 
-- WASM compilation adds no runtime overhead beyond the initial load (~100ms)
+- Load and initialize the module once per page or worker
 - PDF conversion runs synchronously on the main thread
 - For large documents, consider using a Web Worker to avoid blocking the UI
-- The `remote` feature is not available in WASM (no network access from WASM without JS bridges)
+- The `remote` feature is not available in WASM. Fetch bytes in host JavaScript
+  and pass them to the converter.

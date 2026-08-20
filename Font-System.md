@@ -191,40 +191,54 @@ System font discovery (fontdb scan) runs once per process and is cached via `Onc
 
 ## Unicode Fallback
 
-File: `src/system_fonts.rs`, `src/text.rs`, `src/render/pdf.rs`
+File: `src/font_pack`, `src/system_fonts.rs`, `src/text.rs`
 
-Standard PDF fonts (Helvetica, Times, Courier) use WinAnsiEncoding, which only covers ~256 characters. Characters outside this range (CJK, Arabic, Hebrew, emoji, math symbols, box drawing) would render as rectangles.
+Core embeds Noto Sans and Noto Sans Arabic for Latin, Greek, Cyrillic, Hebrew,
+Arabic, and common Unicode coverage. This behavior is deterministic on native
+and WebAssembly builds.
 
-ironpress automatically detects non-WinAnsi characters and renders them via an embedded Unicode-capable system font.
+Full CJK and monochrome emoji fonts are large and regional CJK glyph forms are
+not interchangeable. They are distributed as five optional packs:
 
-### How it works
+| Pack | Role |
+|---|---|
+| `cjk-jp` | Japanese glyph forms |
+| `cjk-kr` | Korean glyph forms and Hangul |
+| `cjk-sc` | Simplified Chinese glyph forms |
+| `cjk-tc` | Traditional Chinese glyph forms |
+| `emoji` | Monochrome outline emoji |
 
-1. At startup, `load_unicode_fallback_font()` searches for a CJK-capable font on the system
-2. During rendering, `shape_with_unicode_fallback()` detects text runs with non-WinAnsi characters
-3. Those runs are shaped with the fallback font via rustybuzz and rendered as CIDFontType2 with Identity-H encoding
-4. A ToUnicode CMap is generated for correct text extraction/copy-paste
+The renderer never downloads these artifacts. Applications load only the packs
+they need and install their bytes on a converter. Inherited HTML `lang` values
+select the matching regional face for nested text.
 
-### Fallback font search order
+```rust
+use ironpress::{FontPack, FontPackKind, HtmlConverter};
 
-| Priority | Font | Platform |
-|----------|------|----------|
-| 1 | Noto Sans CJK SC | Linux |
-| 2 | Noto Sans CJK | Linux |
-| 3 | Noto Sans SC | Linux |
-| 4 | Arial Unicode MS | macOS/Windows |
-| 5 | Hiragino Sans | macOS |
-| 6 | Hiragino Kaku Gothic Pro | macOS |
-| 7 | PingFang SC | macOS |
-| 8 | Heiti SC | macOS |
-| 9 | STHeiti | macOS |
-| 10 | Noto Sans | Cross-platform |
-| 11 | DejaVu Sans | Linux |
-| 12 | Liberation Sans | Linux |
-| 13 | FreeSans | Linux |
+fn render_japanese() -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    let japanese = FontPack::parse(
+        FontPackKind::CjkJapanese,
+        std::fs::read("ironpress-font-cjk-jp.ttf")?,
+    )?;
+    Ok(HtmlConverter::new()
+        .add_font_pack(japanese)
+        .convert("<p lang='ja'>日本語</p>")?)
+}
+```
+
+Native builds may also discover compatible CJK or outline emoji fonts from the
+operating system. Explicit packs take precedence for their matching language.
+WASM has no access to system font files, so its host must provide the pack.
+
+Fallback preserves each Unicode grapheme cluster on one face and only selects
+a font when that face contains every scalar in the cluster. Embedded fallback
+fonts use CIDFontType2 plus a ToUnicode map for extraction and copy/paste.
 
 ### TrueType Collections (.ttc)
 
-The TTF parser supports TrueType Collection files via `parse_ttf_with_index()`. This is needed for macOS CJK fonts (Hiragino, Heiti) which are distributed as .ttc files containing multiple font faces.
+The TTF parser supports TrueType Collection files via `parse_ttf_with_index()`.
+Native discovery uses this for platform CJK collections such as Hiragino and
+PingFang.
 
 ## Font Resolution Order
 

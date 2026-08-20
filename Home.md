@@ -13,7 +13,11 @@ Pure Rust HTML/CSS/Markdown to PDF converter. No browser, no system dependencies
 - [PDF Rendering](PDF-Rendering): PDF 1.4 generation, streaming, fonts, images, gradients, bookmarks
 - [Testing Strategy](Testing-Strategy): Unit, integration, property-based, fuzzing, parity report
 - [WASM & Playground](WASM-Playground): Browser compilation, playground app
+- [Language Bindings](Language-Bindings): Shared API, runtime limits, and release artifacts
 
 ## Language Bindings
 
-ironpress ships as a Rust crate, a Python package (`pip install ironpress`), a Ruby gem (`gem install ironpress`), and an npm package (`npm install ironpress` — pure WASM). The Rust core is shared across all bindings; see the top-level README for per-language quick-start snippets.
+ironpress ships as a Rust crate, a Python package, a Ruby gem, and an npm
+package. They share one renderer and one portable converter contract. See
+[Language Bindings](Language-Bindings) for the exact capability and artifact
+matrix.
